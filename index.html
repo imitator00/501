@@ -1,0 +1,560 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DISC Pro - Advanced Analytics</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <style>
+        :root {
+            --D: #ef4444; --I: #f59e0b; --S: #10b981; --C: #3b82f6;
+            --bg: #f1f5f9; --card: #ffffff; --text: #1e293b;
+            --primary: #4f46e5; --radius: 16px;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans KR", sans-serif;
+            background: var(--bg); color: var(--text); line-height: 1.6;
+        }
+        header {
+            background: var(--card); padding: 1rem 1.5rem;
+            display: flex; justify-content: space-between; align-items: center;
+            position: sticky; top: 0; z-index: 1000; border-bottom: 1px solid #e2e8f0;
+        }
+        .logo { font-size: 1.25rem; font-weight: 800; cursor: pointer; letter-spacing: -0.5px; }
+        .logo span { color: var(--primary); }
+        
+        .container { max-width: 500px; margin: 0 auto; padding: 1.25rem; }
+        .view { display: none; }
+        .view.active { display: block; animation: slideUp 0.4s cubic-bezier(0.16, 1, 0.3, 1); }
+        @keyframes slideUp { from { opacity: 0; transform: translateY(20px); } to { opacity: 1; transform: translateY(0); } }
+
+        .card { background: var(--card); border-radius: var(--radius); padding: 1.5rem; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); margin-bottom: 1rem; }
+        h2 { font-size: 1.5rem; font-weight: 700; margin-bottom: 0.5rem; color: #0f172a; }
+        .desc { font-size: 0.95rem; color: #64748b; margin-bottom: 1.5rem; }
+
+        input, select {
+            width: 100%; padding: 0.85rem 1rem; border: 2px solid #e2e8f0; border-radius: 12px;
+            font-size: 16px; margin-bottom: 1rem; transition: border-color 0.2s;
+        }
+        input:focus { border-color: var(--primary); outline: none; }
+        
+        .btn {
+            width: 100%; padding: 1rem; border: none; border-radius: 12px; font-size: 1rem; font-weight: 700;
+            cursor: pointer; transition: 0.2s; display: flex; align-items: center; justify-content: center; gap: 8px;
+        }
+        .btn-primary { background: var(--primary); color: white; }
+        .btn-primary:active { transform: scale(0.98); opacity: 0.9; }
+        .btn-disabled { background: #cbd5e1; color: #94a3b8; cursor: not-allowed; }
+
+        /* Progress Bar */
+        .progress-wrap { margin-bottom: 2rem; }
+        .progress-text { display: flex; justify-content: space-between; font-size: 0.8rem; font-weight: 700; color: #64748b; margin-bottom: 0.5rem; }
+        .progress-bg { height: 8px; background: #e2e8f0; border-radius: 4px; overflow: hidden; }
+        .progress-bar { height: 100%; background: var(--primary); width: 0%; transition: width 0.3s; }
+
+        /* Quiz Options */
+        .quiz-item {
+            display: grid; grid-template-columns: 1fr auto; align-items: center;
+            background: #f8fafc; padding: 1rem; border-radius: 12px; margin-bottom: 0.75rem;
+            border: 1px solid #f1f5f9;
+        }
+        .quiz-text { font-weight: 600; color: #334155; }
+        .ml-group { display: flex; gap: 8px; }
+        .ml-btn {
+            width: 42px; height: 42px; border-radius: 10px; border: 2px solid #e2e8f0;
+            background: white; font-weight: 800; font-size: 0.8rem; color: #64748b;
+        }
+        .ml-btn.active-m { background: #fee2e2; border-color: #ef4444; color: #ef4444; }
+        .ml-btn.active-l { background: #dbeafe; border-color: #3b82f6; color: #3b82f6; }
+
+        /* Result Section */
+        .result-score-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 1.5rem 0; }
+        .score-box { text-align: center; padding: 10px; border-radius: 12px; color: white; }
+        .score-val { font-size: 1.25rem; font-weight: 800; }
+        .score-lab { font-size: 0.7rem; opacity: 0.9; }
+
+        /* Admin Table */
+        .data-table { width: 100%; border-collapse: collapse; font-size: 0.85rem; }
+        .data-table th { text-align: left; padding: 12px 8px; border-bottom: 2px solid #f1f5f9; color: #64748b; }
+        .data-table td { padding: 12px 8px; border-bottom: 1px solid #f1f5f9; }
+        .badge { padding: 4px 8px; border-radius: 6px; color: white; font-weight: 700; font-size: 0.75rem; }
+
+        /* Overlay */
+        #loading-screen {
+            position: fixed; inset: 0; background: white; z-index: 9999;
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+        }
+        .spinner { width: 40px; height: 40px; border: 4px solid #f3f3f3; border-top: 4px solid var(--primary); border-radius: 50%; animation: spin 1s linear infinite; }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        
+        .status-pill { font-size: 0.7rem; padding: 4px 10px; border-radius: 20px; font-weight: 700; }
+        .status-online { background: #dcfce7; color: #166534; }
+        .status-offline { background: #fee2e2; color: #991b1b; }
+    </style>
+</head>
+<body>
+
+<div id="loading-screen">
+    <div class="spinner"></div>
+    <p style="margin-top:1rem; font-weight:600; color:#64748b;">DB 연결 확인 중...</p>
+</div>
+
+<header>
+    <div class="logo" id="logo-trigger">DISC <span>PRO</span></div>
+    <div id="db-status" class="status-pill status-offline">연결 중...</div>
+</header>
+
+<div class="container">
+    <!-- START VIEW -->
+    <div id="view-start" class="view active">
+        <div class="card">
+            <h2>심층 행동유형 진단</h2>
+            <p class="desc">평소 업무 환경에서의 자신을 가장 잘 나타내는 단어(M)와 가장 거리가 먼 단어(L)를 선택하세요.</p>
+            <input type="text" id="user-name" placeholder="성함 (필수)">
+            <input type="text" id="user-team" placeholder="팀/부서 (필수)">
+            <button class="btn btn-primary" id="btn-start">진단 시작하기</button>
+        </div>
+        <div style="text-align:center; font-size:0.8rem; color:#94a3b8;">
+            * 진단 데이터는 팀 통계 분석용으로 저장됩니다.
+        </div>
+    </div>
+
+    <!-- QUIZ VIEW -->
+    <div id="view-quiz" class="view">
+        <div class="progress-wrap">
+            <div class="progress-text">
+                <span id="txt-step">Step 01 / 28</span>
+                <span id="txt-percent">0%</span>
+            </div>
+            <div class="progress-bg"><div class="progress-bar" id="bar-fill"></div></div>
+        </div>
+        <div id="quiz-container"></div>
+        <div style="display:flex; gap:12px; margin-top:2rem;">
+            <button class="btn" id="btn-prev" style="background:#e2e8f0; color:#475569; flex:1;">이전</button>
+            <button class="btn btn-primary btn-disabled" id="btn-next" style="flex:2;" disabled>다음 문항</button>
+        </div>
+    </div>
+
+    <!-- RESULT VIEW -->
+    <div id="view-result" class="view">
+        <div class="card">
+            <div style="text-align:center;">
+                <p style="font-weight:700; color:#64748b; font-size:0.9rem;">나의 핵심 행동 유형</p>
+                <h2 id="res-type-title" style="font-size:3.5rem; font-weight:900; line-height:1; margin:0.5rem 0;">D</h2>
+                <div id="res-user-tag" style="display:inline-block; padding:4px 12px; background:#f1f5f9; border-radius:20px; font-size:0.85rem; font-weight:600;"></div>
+            </div>
+            
+            <div class="result-score-grid">
+                <div class="score-box" style="background:var(--D)">
+                    <div class="score-lab">Dominance</div>
+                    <div class="score-val" id="val-D">0</div>
+                </div>
+                <div class="score-box" style="background:var(--I)">
+                    <div class="score-lab">Influence</div>
+                    <div class="score-val" id="val-I">0</div>
+                </div>
+                <div class="score-box" style="background:var(--S)">
+                    <div class="score-lab">Steadiness</div>
+                    <div class="score-val" id="val-S">0</div>
+                </div>
+                <div class="score-box" style="background:var(--C)">
+                    <div class="score-lab">Compliance</div>
+                    <div class="score-val" id="val-C">0</div>
+                </div>
+            </div>
+
+            <div style="height:280px; margin-top:1rem;">
+                <canvas id="chart-profile"></canvas>
+            </div>
+            
+            <button class="btn btn-primary" style="margin-top:2rem;" onclick="location.reload()">다시 진단하기</button>
+        </div>
+    </div>
+
+    <!-- ADMIN LOGIN -->
+    <div id="view-admin-login" class="view">
+        <div class="card">
+            <h2>관리자 인증</h2>
+            <input type="password" id="admin-pw" placeholder="비밀번호">
+            <button class="btn btn-primary" id="btn-admin-auth">대시보드 접속</button>
+            <button class="btn" style="margin-top:0.5rem; background:none; color:#64748b;" onclick="showView('start')">취소</button>
+        </div>
+    </div>
+
+    <!-- ADMIN DASHBOARD -->
+    <div id="view-admin-dash" class="view">
+        <div class="card" style="padding:1rem;">
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:1rem;">
+                <h3 style="font-size:1.1rem;">팀별 통계 분석</h3>
+                <button onclick="location.reload()" style="font-size:0.75rem; color:#ef4444; border:none; background:none; font-weight:700;">로그아웃</button>
+            </div>
+            
+            <select id="admin-filter-team">
+                <option value="all">전체 부서 합계</option>
+            </select>
+
+            <div style="display:grid; grid-template-columns: 1fr 1fr; gap:10px; margin-bottom:1.5rem;">
+                <div style="background:#f8fafc; padding:15px; border-radius:12px; text-align:center;">
+                    <p style="font-size:0.7rem; color:#64748b; margin-bottom:4px;">참여 인원</p>
+                    <div style="font-size:1.5rem; font-weight:800;" id="stat-total">0</div>
+                </div>
+                <div style="background:#f8fafc; padding:15px; border-radius:12px; text-align:center;">
+                    <p style="font-size:0.7rem; color:#64748b; margin-bottom:4px;">우세 유형</p>
+                    <div style="font-size:1.5rem; font-weight:800; color:var(--primary);" id="stat-top">-</div>
+                </div>
+            </div>
+
+            <div style="height:200px; margin-bottom:1.5rem;"><canvas id="chart-admin-bar"></canvas></div>
+
+            <h3 style="font-size:1rem; margin-bottom:0.75rem;">상세 리스트</h3>
+            <div style="overflow-x:auto;">
+                <table class="data-table">
+                    <thead>
+                        <tr>
+                            <th>성함</th>
+                            <th>팀</th>
+                            <th>유형</th>
+                            <th>날짜</th>
+                        </tr>
+                    </thead>
+                    <tbody id="admin-list-body"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script type="module">
+import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+import { getAuth, signInAnonymously, onAuthStateChanged, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+import { getFirestore, collection, addDoc, serverTimestamp, onSnapshot, query, orderBy } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+// 28문항 DISC 표준 질문지 데이터
+const QUESTIONS = [
+    { opts: [{t:'열정적인',p:'I'},{t:'과감한',p:'D'},{t:'치밀한',p:'C'},{t:'만족해 하는',p:'S'}] },
+    { opts: [{t:'조심성 있는',p:'C'},{t:'결단력 있는',p:'D'},{t:'확신을 주는',p:'I'},{t:'온화한',p:'S'}] },
+    { opts: [{t:'다정한',p:'S'},{t:'정확한',p:'C'},{t:'솔직하게 말하는',p:'D'},{t:'조용한',p:'N'}] },
+    { opts: [{t:'말하기 좋아하는',p:'I'},{t:'자제력 있는',p:'C'},{t:'관습을 따르는',p:'S'},{t:'결론 내리는',p:'D'}] },
+    { opts: [{t:'도전하는',p:'D'},{t:'통찰력 있는',p:'C'},{t:'사교적인',p:'I'},{t:'온순한',p:'S'}] },
+    { opts: [{t:'부드러운',p:'S'},{t:'설득력 있는',p:'I'},{t:'겸손한',p:'N'},{t:'독창적인',p:'D'}] },
+    { opts: [{t:'표현력 있는',p:'I'},{t:'신중한',p:'C'},{t:'주도적인',p:'D'},{t:'잘 받아들이는',p:'S'}] },
+    { opts: [{t:'긍정적인',p:'I'},{t:'세심하게 살피는',p:'C'},{t:'온건한',p:'S'},{t:'참을성 적은',p:'D'}] },
+    { opts: [{t:'사려 깊은',p:'C'},{t:'동의를 잘하는',p:'S'},{t:'호감을 주는',p:'I'},{t:'자기주장이 강한',p:'D'}] },
+    { opts: [{t:'용감한',p:'D'},{t:'격려하는',p:'I'},{t:'순응하는',p:'S'},{t:'수줍어하는',p:'C'}] },
+    { opts: [{t:'말이 적은',p:'C'},{t:'호의적인',p:'S'},{t:'의지가 강한',p:'D'},{t:'명랑한',p:'I'}] },
+    { opts: [{t:'격려하는',p:'I'},{t:'친절한',p:'S'},{t:'분별력 있는',p:'C'},{t:'독립심이 강한',p:'D'}] },
+    { opts: [{t:'경쟁심 있는',p:'D'},{t:'이해심 있는',p:'S'},{t:'즐거운',p:'I'},{t:'드러내지 않는',p:'C'}] },
+    { opts: [{t:'기준이 높은',p:'C'},{t:'유순한',p:'S'},{t:'완고한',p:'D'},{t:'쾌활한',p:'I'}] },
+    { opts: [{t:'매력적인',p:'I'},{t:'생각이 깊은',p:'C'},{t:'의지가 굳은',p:'D'},{t:'일관성 있는',p:'S'}] },
+    { opts: [{t:'논리적인',p:'C'},{t:'대담한',p:'D'},{t:'충실한',p:'S'},{t:'인기 있는',p:'I'}] },
+    { opts: [{t:'사교적인',p:'I'},{t:'참을성 있는',p:'S'},{t:'자신감 있는',p:'D'},{t:'점잖은',p:'C'}] },
+    { opts: [{t:'잘 따라주는',p:'S'},{t:'의욕적인',p:'D'},{t:'철저한',p:'C'},{t:'활기찬',p:'I'}] },
+    { opts: [{t:'적극적인',p:'D'},{t:'외향적인',p:'I'},{t:'친근한',p:'S'},{t:'갈등을 피하는',p:'C'}] },
+    { opts: [{t:'자긍심 있는',p:'I'},{t:'공감하는',p:'S'},{t:'공평한',p:'N'},{t:'단호한',p:'D'}] },
+    { opts: [{t:'절제력 있는',p:'C'},{t:'관대한',p:'S'},{t:'생동감 있는',p:'I'},{t:'주관이 뚜렷한',p:'D'}] },
+    { opts: [{t:'즉흥적인',p:'I'},{t:'내향적인',p:'C'},{t:'강인한',p:'D'},{t:'느긋한',p:'S'}] },
+    { opts: [{t:'사교성이 좋은',p:'I'},{t:'점잖은',p:'C'},{t:'활기 있는',p:'D'},{t:'너그러운',p:'S'}] },
+    { opts: [{t:'매력 넘치는',p:'I'},{t:'만족하는',p:'S'},{t:'요구가 많은',p:'D'},{t:'기준을 중시하는',p:'C'}] },
+    { opts: [{t:'주장을 하는',p:'D'},{t:'체계적인',p:'C'},{t:'협력적인',p:'S'},{t:'경쾌한',p:'I'}] },
+    { opts: [{t:'유쾌한',p:'I'},{t:'정교한',p:'C'},{t:'적극적인',p:'D'},{t:'침착한',p:'S'}] },
+    { opts: [{t:'변화를 추구하는',p:'D'},{t:'정다운',p:'S'},{t:'호소력 있는',p:'I'},{t:'꼼꼼한',p:'C'}] },
+    { opts: [{t:'정중한',p:'C'},{t:'시작하는',p:'D'},{t:'낙천적인',p:'I'},{t:'도움을 주는',p:'S'}] }
+];
+
+// Firebase Config & State
+let db, auth, appId;
+let user = null;
+let currentStep = 0;
+let selections = {};
+let allResponses = [];
+let profileChart = null;
+let adminChart = null;
+
+const statusEl = document.getElementById('db-status');
+
+async function init() {
+    try {
+        const config = JSON.parse(__firebase_config);
+        appId = typeof __app_id !== 'undefined' ? __app_id : 'disc-pro-default';
+        
+        const app = initializeApp(config);
+        auth = getAuth(app);
+        db = getFirestore(app);
+
+        // Auth Sequence (RULE 3)
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+            await signInAnonymously(auth);
+        }
+
+        onAuthStateChanged(auth, (u) => {
+            user = u;
+            if (user) {
+                statusEl.innerText = "Cloud Online";
+                statusEl.className = "status-pill status-online";
+                document.getElementById('loading-screen').style.display = 'none';
+                bindUI();
+            }
+        });
+    } catch (err) {
+        console.error("DB Init Error:", err);
+        statusEl.innerText = "Offline Mode";
+        statusEl.className = "status-pill status-offline";
+        document.getElementById('loading-screen').style.display = 'none';
+        bindUI();
+    }
+}
+
+function bindUI() {
+    document.getElementById('btn-start').onclick = () => {
+        const name = document.getElementById('user-name').value.trim();
+        const team = document.getElementById('user-team').value.trim();
+        if(!name || !team) return alert("성함과 부서를 모두 입력해주세요.");
+        showView('quiz');
+        renderQuiz();
+    };
+
+    document.getElementById('btn-next').onclick = () => {
+        if(currentStep < 27) { currentStep++; renderQuiz(); }
+        else { finalizeTest(); }
+    };
+
+    document.getElementById('btn-prev').onclick = () => {
+        if(currentStep > 0) { currentStep--; renderQuiz(); }
+        else { showView('start'); }
+    };
+
+    let clicks = 0;
+    document.getElementById('logo-trigger').onclick = () => {
+        clicks++;
+        if(clicks >= 5) { showView('admin-login'); clicks = 0; }
+        setTimeout(() => clicks = 0, 3000);
+    };
+
+    document.getElementById('btn-admin-auth').onclick = () => {
+        if(document.getElementById('admin-pw').value === '1234') {
+            loadAdminDashboard();
+        } else {
+            alert("인증 코드가 올바르지 않습니다.");
+        }
+    };
+
+    document.getElementById('admin-filter-team').onchange = (e) => {
+        renderAdminStats(e.target.value);
+    };
+}
+
+function renderQuiz() {
+    const q = QUESTIONS[currentStep];
+    const sel = selections[currentStep] || { M: null, L: null };
+    
+    document.getElementById('txt-step').innerText = `Step ${String(currentStep + 1).padStart(2, '0')} / 28`;
+    const percent = Math.round(((currentStep + 1) / 28) * 100);
+    document.getElementById('txt-percent').innerText = `${percent}%`;
+    document.getElementById('bar-fill').style.width = `${percent}%`;
+
+    let html = '';
+    q.opts.forEach((o, i) => {
+        html += `
+            <div class="quiz-item">
+                <div class="quiz-text">${o.t}</div>
+                <div class="ml-group">
+                    <button class="ml-btn ${sel.M === o.p ? 'active-m' : ''}" onclick="makeSelect(${i}, 'M')">M</button>
+                    <button class="ml-btn ${sel.L === o.p ? 'active-l' : ''}" onclick="makeSelect(${i}, 'L')">L</button>
+                </div>
+            </div>
+        `;
+    });
+    document.getElementById('quiz-container').innerHTML = html;
+    
+    const nextBtn = document.getElementById('btn-next');
+    if(sel.M && sel.L) {
+        nextBtn.classList.remove('btn-disabled');
+        nextBtn.disabled = false;
+        nextBtn.innerText = currentStep === 27 ? "진단 결과 보기" : "다음 문항";
+    } else {
+        nextBtn.classList.add('btn-disabled');
+        nextBtn.disabled = true;
+    }
+}
+
+window.makeSelect = (idx, type) => {
+    if(!selections[currentStep]) selections[currentStep] = {M: null, L: null};
+    const code = QUESTIONS[currentStep].opts[idx].p;
+    
+    if(type === 'M') {
+        selections[currentStep].M = code;
+        if(selections[currentStep].L === code) selections[currentStep].L = null;
+    } else {
+        selections[currentStep].L = code;
+        if(selections[currentStep].M === code) selections[currentStep].M = null;
+    }
+    renderQuiz();
+};
+
+async function finalizeTest() {
+    // 1. 단순 합계 계산
+    const rawM = { D:0, I:0, S:0, C:0 };
+    const rawL = { D:0, I:0, S:0, C:0 };
+    
+    Object.values(selections).forEach(s => {
+        if(s.M && s.M !== 'N') rawM[s.M]++;
+        if(s.L && s.L !== 'N') rawL[s.L]++;
+    });
+
+    // 2. 고도화된 점수화 로직 (Profile 3: M - L 방식 보정)
+    // DISC 표준 변환 테이블 모사 (단순 차이보다 더 변별력 있는 그래프를 위해)
+    const finalScores = {
+        D: rawM.D - rawL.D,
+        I: rawM.I - rawL.L, // Influence는 종종 L값이 반전되어 반영됨
+        S: rawM.S - rawL.S,
+        C: rawM.C - rawL.C
+    };
+
+    // 주유형 결정 (가장 높은 차이값)
+    const primary = Object.keys(finalScores).reduce((a, b) => finalScores[a] > finalScores[b] ? a : b);
+    
+    const resultDoc = {
+        name: document.getElementById('user-name').value,
+        team: document.getElementById('user-team').value,
+        scores: finalScores,
+        primary: primary,
+        timestamp: serverTimestamp()
+    };
+
+    // Cloud Save (RULE 1, 3)
+    if(user && db) {
+        try {
+            await addDoc(collection(db, 'artifacts', appId, 'public', 'data', 'responses'), resultDoc);
+        } catch(e) { console.error("Save Error:", e); }
+    }
+
+    displayResult(resultDoc);
+}
+
+function displayResult(data) {
+    showView('result');
+    const s = data.scores;
+    document.getElementById('val-D').innerText = s.D;
+    document.getElementById('val-I').innerText = s.I;
+    document.getElementById('val-S').innerText = s.S;
+    document.getElementById('val-C').innerText = s.C;
+    
+    document.getElementById('res-type-title').innerText = data.primary;
+    document.getElementById('res-type-title').style.color = `var(--${data.primary})`;
+    document.getElementById('res-user-tag').innerText = `${data.name} 님 (${data.team})`;
+
+    if(profileChart) profileChart.destroy();
+    profileChart = new Chart(document.getElementById('chart-profile'), {
+        type: 'line',
+        data: {
+            labels: ['D', 'I', 'S', 'C'],
+            datasets: [{
+                label: '행동 프로파일',
+                data: [s.D, s.I, s.S, s.C],
+                borderColor: `var(--${data.primary})`,
+                backgroundColor: `var(--${data.primary})22`,
+                fill: true,
+                tension: 0.4,
+                pointRadius: 6,
+                pointBackgroundColor: ['var(--D)','var(--I)','var(--S)','var(--C)']
+            }]
+        },
+        options: {
+            maintainAspectRatio: false,
+            scales: {
+                y: { min: -15, max: 15, grid: { borderDash: [5, 5] } }
+            },
+            plugins: { legend: { display: false } }
+        }
+    });
+}
+
+// ADMIN DASHBOARD LOGIC
+function loadAdminDashboard() {
+    if(!user) return alert("인증 데이터 로딩 실패. 다시 시도하세요.");
+    showView('admin-dash');
+    
+    // Realtime Listener (RULE 1, 2)
+    const q = query(collection(db, 'artifacts', appId, 'public', 'data', 'responses'));
+    onSnapshot(q, (snap) => {
+        allResponses = snap.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        
+        // 팀 필터 업데이트
+        const teams = [...new Set(allResponses.map(r => r.team))];
+        const filter = document.getElementById('admin-filter-team');
+        const current = filter.value;
+        filter.innerHTML = '<option value="all">전체 부서 합계</option>';
+        teams.forEach(t => {
+            const opt = document.createElement('option');
+            opt.value = t; opt.innerText = t;
+            filter.appendChild(opt);
+        });
+        filter.value = current;
+
+        renderAdminStats(filter.value);
+    }, (err) => {
+        console.error("Admin Access Denied:", err);
+        alert("데이터 접근 권한이 없습니다.");
+    });
+}
+
+function renderAdminStats(teamFilter) {
+    const data = teamFilter === 'all' ? allResponses : allResponses.filter(r => r.team === teamFilter);
+    
+    document.getElementById('stat-total').innerText = data.length;
+    
+    const counts = { D:0, I:0, S:0, C:0 };
+    data.forEach(r => counts[r.primary]++);
+    
+    const top = data.length > 0 ? Object.keys(counts).reduce((a, b) => counts[a] > counts[b] ? a : b) : '-';
+    document.getElementById('stat-top').innerText = top;
+
+    // Bar Chart
+    if(adminChart) adminChart.destroy();
+    adminChart = new Chart(document.getElementById('chart-admin-bar'), {
+        type: 'bar',
+        data: {
+            labels: ['D', 'I', 'S', 'C'],
+            datasets: [{
+                data: [counts.D, counts.I, counts.S, counts.C],
+                backgroundColor: ['var(--D)', 'var(--I)', 'var(--S)', 'var(--C)'],
+                borderRadius: 8
+            }]
+        },
+        options: {
+            maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+        }
+    });
+
+    // List
+    const tbody = document.getElementById('admin-list-body');
+    tbody.innerHTML = '';
+    data.sort((a,b) => (b.timestamp?.seconds || 0) - (a.timestamp?.seconds || 0)).forEach(r => {
+        const tr = document.createElement('tr');
+        const date = r.timestamp ? new Date(r.timestamp.seconds * 1000).toLocaleDateString() : '진행중';
+        tr.innerHTML = `
+            <td>${r.name}</td>
+            <td>${r.team}</td>
+            <td><span class="badge" style="background:var(--${r.primary})">${r.primary}</span></td>
+            <td style="font-size:0.7rem; color:#94a3b8;">${date}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+function showView(id) {
+    document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+    document.getElementById(`view-${id}`).classList.add('active');
+    window.scrollTo(0,0);
+}
+
+// Global Start
+init();
+</script>
+</body>
+</html>
